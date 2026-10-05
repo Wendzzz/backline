@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-10-05T02:38:45.403Z",
+        "reason": "Claude decided, not user confirmed: the two remaining red glows (wordmark line, ignition ring) depict the car's lit rear light bar, which is the brand concept; decorative glows were removed"
+      },
+      {
+        "rule": "all-caps-body",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-10-05T02:38:45.542Z",
+        "reason": "Claude decided, not user confirmed: uppercase is limited to the wordmark, short control labels and the headline, which the user's brief wrote in capitals; no body text is uppercase"
+      }
+    ]
+  }
+}
