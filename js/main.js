@@ -424,6 +424,7 @@ function step(dt) {
 
   const v = Math.abs(scrollY - lastScroll) / Math.max(dt, 1e-3) / H;
   lastScroll = scrollY;
+  body.classList.toggle('scrolled', scrollY > 8);
   scrollSpeed = lerp(scrollSpeed, clamp(v * 0.35), 1 - Math.exp(-dt * 5));
   sound.rev(scrollSpeed);
 
