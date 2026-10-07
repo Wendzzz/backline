@@ -119,7 +119,11 @@ void frame(out vec3 P, out vec3 N, out vec3 V){
 }
 `;
 
+// One bad pixel (NaN or a runaway highlight) is smeared across the whole frame by the bloom
+// blur and shows up as a full-screen blink, so every shader sanitises its output first.
 const TAIL = /* glsl */ `
+  if (any(isnan(gl_FragColor.rgb)) || any(isinf(gl_FragColor.rgb))) gl_FragColor.rgb = vec3(0.0);
+  gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 48.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 `;
@@ -162,8 +166,10 @@ float hexEdge(vec2 p){
 float swirls(vec2 uv, vec3 P, vec3 N, vec3 V, vec3 t1, vec3 t2, out float deep){
   vec3 Ll = uCur - P;
   float dl = length(Ll);
-  vec3 Hl = normalize(Ll / dl + V);
-  vec3 Hk = normalize(normalize(vec3(0.0, 3.4, 0.3) - P) + V);
+  vec3 Hl = Ll / max(dl, 1e-4) + V;
+  Hl /= max(length(Hl), 1e-4);
+  vec3 Hk = normalize(vec3(0.0, 3.4, 0.3) - P) + V;
+  Hk /= max(length(Hk), 1e-4);
   float wl = uCurI * 3.0 / (1.0 + dl * dl * 1.5) * pow(max(dot(N, Hl), 0.0), 6.0);
   float wk = uKey * 0.6 * pow(max(dot(N, Hk), 0.0), 10.0);
   float acc = 0.0;
@@ -255,11 +261,16 @@ void main(){
   col += paint * irradiance(N, 0.0) * 0.5;
   col = mix(col, col * 0.55 + vec3(0.006), bf * 0.6);
 
-  vec3 t1 = normalize(uCarX - N * dot(N, uCarX));
-  vec3 t2 = cross(N, t1);
-  if (bf > 0.0) {
+  // Evaluated for every pixel while the chapter is active (not only left of the line):
+  // the swirl pattern needs screen-space derivatives, and those are undefined at the edge
+  // of a per-pixel branch, which is exactly where the line sits while it is dragged.
+  if (uDamage > 0.0) {
+    vec3 t1 = uCarX - N * dot(N, uCarX);
+    float tl = length(t1);
+    t1 = tl > 1e-3 ? t1 / tl : normalize(cross(N, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0));
+    vec3 t2 = cross(N, t1);
     float deep;
-    float sw = swirls(vec2(vObj.x, vS * 2.3), P, N, V, t1, t2, deep);
+    float sw = min(swirls(vec2(vObj.x, vS * 2.3), P, N, V, t1, t2, deep), 6.0);
     col += LAMPC * sw * 1.15 * bf;
     col += vec3(0.5) * deep * (0.05 * uKey + 0.02) * bf;
   }
