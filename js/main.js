@@ -124,23 +124,31 @@ function sample() {
   while (i < sections.length - 1 && y >= sections[i + 1].top) i++;
   const A = sections[i], B = sections[i + 1];
   local = clamp((y - A.top) / Math.max(1, A.h - H));
-  const t = B ? smooth(clamp((y - (B.top - H)) / H)) : 0;
+  const raw = B ? clamp((y - (B.top - H)) / H) : 0;
+  const t = smooth(raw);
   for (const n of NUM) {
     const a = A.k[n] + (n === 'yaw' ? A.k.dyaw * local : 0);
     goal[n] = B ? lerp(a, B.k[n], t) : a;
   }
   for (let c = 0; c < 3; c++) goal.tint[c] = B ? lerp(A.k.tint[c], B.k.tint[c], t) : A.k.tint[c];
-  const now = t > 0.5 ? i + 1 : i;
-  if (now !== active || !sections[now].el.classList.contains('is-on')) setActive(now);
+  // A section's copy holds still for the whole section. Between two sections it clears,
+  // the car moves to its next pose on an empty stage, then the next copy arrives.
+  const idx = raw > 0.5 ? i + 1 : i;
+  const settled = !(raw > 0.06 && raw < 0.94);
+  if (idx !== active || settled !== showing) setActive(idx, settled);
   return { i, t };
 }
 
-function setActive(i) {
-  active = i;
-  sections.forEach((s, n) => s.el.classList.toggle('is-on', n === i));
+let showing = false, started = false;
+function setActive(i, settled = true) {
+  const changed = i !== active || !started;
+  started = true;
+  active = i; showing = settled;
+  sections.forEach((s, n) => s.el.classList.toggle('is-on', n === i && settled));
   railLinks.forEach((a, n) => a.classList.toggle('is-on', n === i));
   const name = sections[i].name;
-  $('#split').classList.toggle('is-on', name === 'correct');
+  $('#split').classList.toggle('is-on', name === 'correct' && settled);
+  if (!changed) return;
   if (name === 'ceramic') water.burst(now);
   if (name === 'method') startReadings();
 }

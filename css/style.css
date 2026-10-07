@@ -111,7 +111,12 @@ ul, ol { list-style: none; padding: 0; }
 main { position: relative; z-index: 2; pointer-events: none; }
 main a, main button, main input, main label, main form { pointer-events: auto; }
 .ch { position: relative; }
-.pin { position: sticky; top: 0; height: 100vh; height: 100svh; padding: 5.5rem var(--pad) var(--pad); }
+/* Each section's copy is fixed to the screen and only swaps in and out; it never scrolls past. */
+.pin {
+  position: fixed; inset: 0; padding: 5.5rem var(--pad) var(--pad);
+  opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 0s linear 180ms;
+}
+.is-on > .pin { opacity: 1; visibility: visible; transition: opacity 300ms ease; }
 .ch-hero { height: 230vh; }
 .ch-film { height: 300vh; }
 .ch-ceramic, .ch-wrap, .ch-correct { height: 220vh; }
@@ -242,8 +247,16 @@ main a, main button, main input, main label, main form { pointer-events: auto; }
 .steps span { color: var(--dim); }
 
 /* commissions */
-.ch-commissions { min-height: 150vh; padding: 28vh var(--pad) 30vh; background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.72) 22%, rgba(0, 0, 0, 0.72) 78%, transparent); }
-.flow { max-width: 72rem; margin: 0 auto; pointer-events: auto; }
+.ch-commissions { height: 200vh; }
+.flow {
+  position: fixed; inset: 0; pointer-events: auto;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 5.5rem max(var(--pad), calc((100vw - 72rem) / 2)) var(--pad);
+  background: rgba(0, 0, 0, 0.66);
+  opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 0s linear 180ms;
+}
+.is-on > .flow { opacity: 1; visibility: visible; transition: opacity 400ms ease; }
+.ch:not(.is-on) > .flow { pointer-events: none; }
 .flow-lede { margin-top: 1rem; color: var(--dim); max-width: 44ch; }
 .tiers { margin-top: clamp(2.5rem, 7vh, 4.5rem); display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--faint); }
 .tiers article { padding: 1.8rem 2rem 0.4rem 0; display: flex; flex-direction: column; }
@@ -298,6 +311,9 @@ form { margin-top: 1.6rem; }
   .range { grid-template-columns: 1fr 1fr; row-gap: 0; font-size: 0.72rem; }
   .range-track { grid-column: 1 / -1; grid-row: 2; }
   .range-green { text-align: right; }
+  /* three stacked tiers are taller than a phone screen, so this one section scrolls normally */
+  .ch-commissions { height: auto; min-height: 150vh; padding: 22vh var(--pad) 26vh; background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.72) 18%, rgba(0, 0, 0, 0.72) 82%, transparent); }
+  .flow, .is-on > .flow, .ch:not(.is-on) > .flow { position: static; display: block; padding: 0; background: none; opacity: 1; visibility: visible; pointer-events: auto; }
   .tiers { grid-template-columns: 1fr; }
   .tiers article, .tiers article + article { padding: 1.6rem 0; border-left: 0; border-bottom: 1px solid var(--hair); }
   .tier-what { min-height: 0; max-width: none; }
