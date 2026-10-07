@@ -340,7 +340,7 @@ function setSplit(v) {
   splitGoal = clamp(v, 0.04, 0.96);
   splitEl.setAttribute('aria-valuenow', Math.round(splitGoal * 100));
 }
-splitEl.addEventListener('pointerdown', e => { splitDrag = true; splitEl.classList.add('dragging'); try { splitEl.setPointerCapture(e.pointerId); } catch {} });
+splitEl.addEventListener('pointerdown', e => { e.preventDefault(); splitDrag = true; splitEl.classList.add('dragging'); try { splitEl.setPointerCapture(e.pointerId); } catch {} });
 splitEl.addEventListener('pointermove', e => { if (splitDrag) setSplit(e.clientX / W); });
 const endDrag = () => { splitDrag = false; splitEl.classList.remove('dragging'); };
 splitEl.addEventListener('pointerup', endDrag);
