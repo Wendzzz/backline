@@ -102,6 +102,8 @@ ul, ol { list-style: none; padding: 0; }
 .ring { stroke: var(--red); stroke-dasharray: 100; stroke-dashoffset: 100; filter: drop-shadow(0 0 4px var(--red)); transition: stroke-dashoffset 220ms var(--ease-out); }
 #ignition.holding { transform: scale(0.96); }
 #ignition.holding .ring { stroke-dashoffset: 0; transition: stroke-dashoffset 700ms linear; }
+#ignition.armed .ring { stroke-dashoffset: 0; transition: none; }
+#ignition { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .gate-hint { font-size: 0.86rem; color: var(--dim); }
 #silent { font-size: 0.8rem; color: var(--dim); opacity: 0.7; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--faint); padding: 0.4rem; }
 

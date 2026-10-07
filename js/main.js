@@ -177,37 +177,66 @@ function runTweens(dt) {
 const intro = { lights: 0, yaw: 0.55, drl: 0, shake: 0 };
 const body = document.body;
 const ignitionBtn = $('#ignition');
-let holdTimer = 0, lit = false;
+let holdTimer = 0, lit = false, armed = false;
 
+// Browsers only allow sound to start from inside a real press. A mouse press or key press
+// counts straight away, so the engine fires the moment the ring completes. A finger touching
+// the screen does not count until it lifts (Safari, iOS), so on touch the ring completes,
+// the button arms, and the engine fires on release with the sound in step.
 function hold() {
-  if (lit || holdTimer) return;
+  if (lit || holdTimer || armed) return;
+  sound.unlock();
   ignitionBtn.classList.add('holding');
-  holdTimer = setTimeout(() => ignite(true), 700);
+  holdTimer = setTimeout(() => {
+    holdTimer = 0;
+    if (sound.running) return ignite(true);
+    armed = true;
+    ignitionBtn.classList.add('armed');
+    $('#gateHint').textContent = 'Release to start';
+  }, 700);
 }
 function release() {
   clearTimeout(holdTimer); holdTimer = 0;
   ignitionBtn.classList.remove('holding');
 }
+function letGo() {
+  if (armed && !lit) { armed = false; ignite(true); }
+  else release();
+}
+function cancelHold() {
+  armed = false;
+  ignitionBtn.classList.remove('armed');
+  $('#gateHint').textContent = 'Hold to start the engine';
+  release();
+}
 ignitionBtn.addEventListener('pointerdown', e => { hold(); try { ignitionBtn.setPointerCapture(e.pointerId); } catch {} });
-ignitionBtn.addEventListener('pointerup', release);
-ignitionBtn.addEventListener('pointercancel', release);
+ignitionBtn.addEventListener('pointerup', letGo);
+ignitionBtn.addEventListener('touchend', e => { if (armed) { e.preventDefault(); letGo(); } });
+ignitionBtn.addEventListener('pointercancel', cancelHold);
 ignitionBtn.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); hold(); } });
-ignitionBtn.addEventListener('keyup', release);
+ignitionBtn.addEventListener('keyup', letGo);
 ignitionBtn.addEventListener('contextmenu', e => e.preventDefault());
 $('#silent').addEventListener('click', () => ignite(false));
 
-function setSound(on) {
+function setSound(on, starting = false) {
   sound.setEnabled(on);
+  // switched on after a silent start: bring the engine in at idle
+  if (on && lit && !starting) sound.ignite(true);
   $('#sound').setAttribute('aria-pressed', String(on));
   $('#soundLabel').textContent = on ? 'Sound on' : 'Sound off';
 }
 $('#sound').addEventListener('click', () => setSound(!sound.enabled));
+// keep audio alive: Safari suspends it when the tab is hidden or a call comes in
+for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
+  addEventListener(type, () => { if (sound.enabled && !sound.running) sound.unlock(); }, { capture: true, passive: true });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sound.enabled) sound.unlock(); });
 
 function ignite(withSound) {
   if (lit) return;
   lit = true;
   release();
-  setSound(withSound);
+  setSound(withSound, true);
   sound.ignite();
   body.classList.add('lit');
 
@@ -408,8 +437,8 @@ let lastFrame = performance.now();
 function frame(ms) {
   const dt = Math.min(Math.max((ms - lastFrame) / 1000, 0), 0.05);
   lastFrame = ms;
-  step(dt);
   requestAnimationFrame(frame);
+  step(dt);
 }
 function step(dt) {
   now += dt;
@@ -422,7 +451,7 @@ function step(dt) {
   for (const n of NUM) cur[n] = lerp(cur[n], goal[n], k);
   for (let c = 0; c < 3; c++) cur.tint[c] = lerp(cur.tint[c], goal.tint[c], k);
 
-  const v = Math.abs(scrollY - lastScroll) / Math.max(dt, 1e-3) / H;
+  const v = Math.abs(scrollY - lastScroll) / Math.max(dt, 1e-3) / Math.max(H, 1);
   lastScroll = scrollY;
   body.classList.toggle('scrolled', scrollY > 8);
   scrollSpeed = lerp(scrollSpeed, clamp(v * 0.35), 1 - Math.exp(-dt * 5));

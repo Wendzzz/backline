@@ -12,6 +12,8 @@ export function createSound() {
 
   function init() {
     if (ctx) return;
+    // iOS mutes Web Audio with the ringer switch unless the page asks for playback
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain();
     master.gain.value = 0;
@@ -26,15 +28,31 @@ export function createSound() {
     const rn = noise(); rn.connect(rf).connect(rainGain).connect(master); rn.start();
   }
 
+  // Safari and iOS only let audio start from inside a tap, click or key press.
+  // Call this from those handlers; it is harmless to call repeatedly.
+  let primed = false;
+  function unlock() {
+    init();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (!primed) {
+      primed = true;
+      const s = ctx.createBufferSource();
+      s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      s.connect(ctx.destination); s.start(0);
+    }
+  }
+
   function setEnabled(on) {
     enabled = on;
-    if (on) { init(); ctx.resume(); }
+    if (on) unlock();
     if (master) master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.08);
   }
 
-  function ignite() {
-    if (!enabled) return;
+  // quick = join an engine that is already running (sound switched on after a silent start)
+  function ignite(quick = false) {
+    if (!enabled || engine) return;
     const t = ctx.currentTime;
+    if (quick) return startEngine(t, true);
     // starter motor
     const so = ctx.createOscillator(); so.type = 'sawtooth'; so.frequency.setValueAtTime(92, t); so.frequency.linearRampToValueAtTime(118, t + 0.8);
     const chop = ctx.createOscillator(); chop.type = 'square'; chop.frequency.value = 13;
@@ -46,11 +64,20 @@ export function createSound() {
     so.connect(sf).connect(am).connect(sg).connect(master);
     so.start(t); chop.start(t); so.stop(t + 1); chop.stop(t + 1);
 
-    // engine: three detuned voices, firing-order tremolo, low-passed
-    const t1 = t + 0.82;
-    const out = ctx.createGain(); out.gain.setValueAtTime(0, t1); out.gain.linearRampToValueAtTime(0.75, t1 + 0.12); out.gain.exponentialRampToValueAtTime(0.16, t1 + 2.6);
+    startEngine(t + 0.82, false);
+  }
+
+  // engine: three detuned voices, firing-order tremolo, low-passed
+  function startEngine(t1, quick) {
+    const out = ctx.createGain(); out.gain.setValueAtTime(0, t1);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9;
-    lp.frequency.setValueAtTime(260, t1); lp.frequency.linearRampToValueAtTime(900, t1 + 0.35); lp.frequency.exponentialRampToValueAtTime(190, t1 + 2.4);
+    if (quick) {
+      out.gain.linearRampToValueAtTime(0.16, t1 + 0.6);
+      lp.frequency.setValueAtTime(190, t1);
+    } else {
+      out.gain.linearRampToValueAtTime(0.75, t1 + 0.12); out.gain.exponentialRampToValueAtTime(0.16, t1 + 2.6);
+      lp.frequency.setValueAtTime(260, t1); lp.frequency.linearRampToValueAtTime(900, t1 + 0.35); lp.frequency.exponentialRampToValueAtTime(190, t1 + 2.4);
+    }
     const shaper = ctx.createWaveShaper();
     const curve = new Float32Array(256);
     for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 2.6); }
@@ -71,15 +98,18 @@ export function createSound() {
       for (const v of voices) v.o.frequency[ramp](f * v.mul, when);
       lfo.frequency[ramp](f * 3, when);
     };
-    setF(28, t1, 'setValueAtTime');
-    setF(96, t1 + 0.32, 'linearRampToValueAtTime');
-    setF(41, t1 + 2.2, 'exponentialRampToValueAtTime');
-    engine = { voices, lfo, lp, out, ready: t1 + 2.4 };
+    if (quick) setF(41, t1, 'setValueAtTime');
+    else {
+      setF(28, t1, 'setValueAtTime');
+      setF(96, t1 + 0.32, 'linearRampToValueAtTime');
+      setF(41, t1 + 2.2, 'exponentialRampToValueAtTime');
+    }
+    engine = { voices, lfo, lp, out, ready: t1 + (quick ? 0.6 : 2.4) };
   }
 
   // 0..1, driven by scroll speed: the idle lifts a little as the car turns
   function rev(v) {
-    if (!engine || !enabled || ctx.currentTime < engine.ready) return;
+    if (!engine || !enabled || !Number.isFinite(v) || ctx.currentTime < engine.ready) return;
     const f = 41 + v * 34, t = ctx.currentTime;
     for (const o of engine.voices) o.o.frequency.setTargetAtTime(f * o.mul, t, 0.12);
     engine.lfo.frequency.setTargetAtTime(f * 3, t, 0.12);
@@ -109,5 +139,5 @@ export function createSound() {
     n.connect(f).connect(g).connect(master); n.start(t); n.stop(t + 0.35);
   }
 
-  return { setEnabled, ignite, rev, rain, tick, impact, get enabled() { return enabled; } };
+  return { setEnabled, unlock, ignite, rev, rain, tick, impact, get enabled() { return enabled; }, get running() { return !!ctx && ctx.state === 'running'; } };
 }
